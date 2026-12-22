@@ -26,6 +26,27 @@ cargo test
 stellar contract build
 ```
 
+## Proof TTL bounds
+
+`set_proof_ttl` and the timelocked `SetProofTtl` action accept TTL values
+from **1 second through 31,536,000 seconds (365 days)**, inclusive.
+Zero is not accepted as a configured TTL; leaving the setting unset retains
+`DEFAULT_PROOF_TTL_SECS = 0` for non-expiring proofs. Invalid configured
+values revert with `RegistryError::InvalidProofTtl` (code 121).
+
+Validation runs both when a timelock proposal is created and again when its
+action is dispatched.
+
+Focused checks:
+
+```bash
+cd contracts
+cargo test -p harpocrates-registry proof_ttl
+cargo test -p harpocrates-registry timelocked_proof_ttl
+cargo test -p harpocrates-registry error_abi
+cargo fmt --check
+```
+
 ## Proof status and revocation ledger
 
 `get_proof_status(proof_id)` keeps returning `Valid`, `Revoked`, `Expired`, or
@@ -667,7 +688,7 @@ returned in chronological order.
 | Function | Authorization | Effect |
 |----------|---------------|--------|
 | `verify_proof` | Admin | Records a verification event in history. |
-| `expire_proof` | Admin | Sets `status = STATUS_EXPIRED` and records history. Rejects if already expired. |
+| `expire_proof` | Admin | Sets `status = STATUS_EXPIRED`, records history, and emits `ProofExpired` with topics `[proof, expire, proof_id]` and payload `{reason_code, admin}`. Rejects revoked proofs with `ProofAlreadyRevoked` (#119) and explicitly expired proofs with `AlreadyExpired` (#17). Existing history events remain available to indexers. |
 | `correct_proof` | Admin | Updates `metadata_hash` and records history. Rejects if metadata is unchanged. |
 
 All registration functions and `revoke_proof` automatically record history.

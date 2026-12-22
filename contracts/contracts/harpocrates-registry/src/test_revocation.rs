@@ -233,24 +233,58 @@ fn test_revocation_root_grace_window_emits_event() {
 
     client.set_revocation_root_grace_window(&admin, &50);
 
-    assert_eq!(client.get_revocation_root_grace_window(), 50);
-    let events = env.events().all().events();
+    // events().all() only holds the latest invocation, so inspect it before reading back.
+    let all = env.events().all();
+    let events: std::vec::Vec<_> = all
+        .events()
+        .iter()
+        .filter(|e| {
+            let topics = event_test_utils::symbol_topics(e);
+            topics.len() == 3
+                && topics[0] == "revroot"
+                && topics[1] == "grace"
+                && topics[2] == "set"
+        })
+        .collect();
     assert_eq!(events.len(), 1, "expected one grace-window event");
-    let topics = &events[0].1;
-    assert_eq!(topics.len(), 4);
+    let soroban_sdk::xdr::ContractEventBody::V0(body) = &events[0].body;
+    // Fourth topic is the admin address (non-symbol, so skipped above).
+    assert_eq!(body.topics.len(), 4);
     assert_eq!(
-        topics.get(0).unwrap(),
-        Symbol::new(&env, "revroot").into_val(&env)
+        body.topics[3],
+        soroban_sdk::xdr::ScVal::try_from(&admin).unwrap()
     );
     assert_eq!(
-        topics.get(1).unwrap(),
-        Symbol::new(&env, "grace").into_val(&env)
+        event_test_utils::event_u32_field(events[0], "previous_grace_ledgers"),
+        Some(DEFAULT_REVOCATION_ROOT_GRACE_LEDGERS)
     );
     assert_eq!(
-        topics.get(2).unwrap(),
-        Symbol::new(&env, "set").into_val(&env)
+        event_test_utils::event_u32_field(events[0], "new_grace_ledgers"),
+        Some(50)
     );
-    assert_eq!(topics.get(3).unwrap(), admin.into_val(&env));
+    assert_eq!(client.get_revocation_root_grace_window(), 50);
+
+    // A second update reports the stored value as the previous one.
+    client.set_revocation_root_grace_window(&admin, &7);
+    let all = env.events().all();
+    let event = all
+        .events()
+        .iter()
+        .find(|e| {
+            event_test_utils::symbol_topics(e)
+                .first()
+                .map(|t| t.as_str())
+                == Some("revroot")
+        })
+        .expect("grace-window event");
+    assert_eq!(
+        event_test_utils::event_u32_field(event, "previous_grace_ledgers"),
+        Some(50)
+    );
+    assert_eq!(
+        event_test_utils::event_u32_field(event, "new_grace_ledgers"),
+        Some(7)
+    );
 }
 
 // ---------------------------------------------------------------------------

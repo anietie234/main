@@ -238,9 +238,18 @@ fn test_revocation_root_grace_window_emits_event() {
     assert_eq!(events.len(), 1, "expected one grace-window event");
     let topics = &events[0].1;
     assert_eq!(topics.len(), 4);
-    assert_eq!(topics.get(0).unwrap(), Symbol::new(&env, "revroot").into_val(&env));
-    assert_eq!(topics.get(1).unwrap(), Symbol::new(&env, "grace").into_val(&env));
-    assert_eq!(topics.get(2).unwrap(), Symbol::new(&env, "set").into_val(&env));
+    assert_eq!(
+        topics.get(0).unwrap(),
+        Symbol::new(&env, "revroot").into_val(&env)
+    );
+    assert_eq!(
+        topics.get(1).unwrap(),
+        Symbol::new(&env, "grace").into_val(&env)
+    );
+    assert_eq!(
+        topics.get(2).unwrap(),
+        Symbol::new(&env, "set").into_val(&env)
+    );
     assert_eq!(topics.get(3).unwrap(), admin.into_val(&env));
 }
 
